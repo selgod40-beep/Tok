@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Tic Tac Toe Ultimate</title>
+
+<style>
+body{
+    margin:0;
+    font-family:Arial, sans-serif;
+    background:url("https://images.unsplash.com/photo-1606166325682-87f2a3c6e9c4") no-repeat center center fixed;
+    background-size:cover;
+}
+
+.overlay{
+    background:rgba(0,0,0,0.75);
+    min-height:100vh;
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    flex-direction:column;
+}
+
+.box{
+    background:white;
+    padding:25px;
+    border-radius:15px;
+    width:90%;
+    max-width:450px;
+    text-align:center;
+}
+
+h1,h2{margin:10px;}
+
+input, select{
+    padding:8px;
+    margin:5px;
+    width:90%;
+}
+
+button{
+    padding:12px;
+    margin:8px;
+    font-size:16px;
+    font-weight:bold;
+    border:none;
+    border-radius:10px;
+    cursor:pointer;
+    background:#1976D2;
+    color:white;
+    width:90%;
+}
+
+button:hover{
+    background:#0D47A1;
+}
+
+#board{
+    display:grid;
+    grid-template-columns:repeat(3,1fr);
+    gap:5px;
+    margin-top:15px;
+}
+
+.cell{
+    background:#f2f2f2;
+    height:80px;
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    font-size:30px;
+    font-weight:bold;
+    cursor:pointer;
+}
+
+.status{
+    margin-top:10px;
+    font-weight:bold;
+}
+</style>
+</head>
+
+<body>
+<div class="overlay">
+
+<!-- MENU -->
+<div class="box" id="menu">
+<h1>🎮 Tic Tac Toe</h1>
+
+<button onclick="showSetup()">Mulai Game</button>
+</div>
+
+<!-- SETUP -->
+<div class="box" id="setup" style="display:none;">
+<h2>Pengaturan</h2>
+
+<select id="mode">
+<option value="pvp">PVP</option>
+<option value="cpu">Vs Komputer</option>
+</select>
+
+<select id="difficulty">
+<option value="easy">Easy</option>
+<option value="medium">Medium</option>
+<option value="hard">Hard (AI Cerdas)</option>
+</select>
+
+<input type="text" id="player1" placeholder="Nama Player 1 (X)">
+<input type="text" id="player2" placeholder="Nama Player 2 (O / Komputer)">
+
+<button onclick="startGame()">Mulai</button>
+<button onclick="backMenu()">Kembali</button>
+</div>
+
+<!-- GAME -->
+<div class="box" id="game" style="display:none;">
+<h2 id="turnInfo"></h2>
+<div id="board"></div>
+<div class="status" id="status"></div>
+<button onclick="resetGame()">Reset</button>
+<button onclick="backMenu()">Menu</button>
+</div>
+
+</div>
+
+<script>
+let board=["","","","","","","","",""]
+let current="X"
+let gameActive=true
+let mode="pvp"
+let difficulty="easy"
+let player1="Player 1"
+let player2="Player 2"
+
+function showSetup(){
+    document.getElementById("menu").style.display="none"
+    document.getElementById("setup").style.display="block"
+}
+
+function backMenu(){
+    document.getElementById("menu").style.display="block"
+    document.getElementById("setup").style.display="none"
+    document.getElementById("game").style.display="none"
+}
+
+function startGame(){
+    mode=document.getElementById("mode").value
+    difficulty=document.getElementById("difficulty").value
+    player1=document.getElementById("player1").value || "Player 1"
+    player2=document.getElementById("player2").value || (mode==="cpu"?"Komputer":"Player 2")
+
+    board=["","","","","","","","",""]
+    current="X"
+    gameActive=true
+
+    document.getElementById("setup").style.display="none"
+    document.getElementById("game").style.display="block"
+
+    createBoard()
+    updateTurn()
+}
+
+function createBoard(){
+    const boardDiv=document.getElementById("board")
+    boardDiv.innerHTML=""
+    for(let i=0;i<9;i++){
+        const cell=document.createElement("div")
+        cell.classList.add("cell")
+        cell.dataset.index=i
+        cell.onclick=()=>move(i)
+        boardDiv.appendChild(cell)
+    }
+}
+
+function move(index){
+    if(!gameActive || board[index]!="") return
+
+    board[index]=current
+    render()
+
+    if(checkWinner()){
+        document.getElementById("status").innerText=
+        (current==="X"?player1:player2)+" Menang!"
+        gameActive=false
+        return
+    }
+
+    if(!board.includes("")){
+        document.getElementById("status").innerText="Seri!"
+        gameActive=false
+        return
+    }
+
+    current=current==="X"?"O":"X"
+    updateTurn()
+
+    if(mode==="cpu" && current==="O"){
+        setTimeout(cpuMove,400)
+    }
+}
+
+function cpuMove(){
+    let index
+    if(difficulty==="easy"){
+        index=randomMove()
+    }else if(difficulty==="medium"){
+        index=Math.random()<0.5?randomMove():minimax(board,"O").index
+    }else{
+        index=minimax(board,"O").index
+    }
+    move(index)
+}
+
+function randomMove(){
+    let empty=board.map((v,i)=>v==""?i:null).filter(v=>v!=null)
+    return empty[Math.floor(Math.random()*empty.length)]
+}
+
+function minimax(newBoard,player){
+    let empty=newBoard.map((v,i)=>v==""?i:null).filter(v=>v!=null)
+
+    if(checkWinnerStatic(newBoard,"X")) return {score:-10}
+    if(checkWinnerStatic(newBoard,"O")) return {score:10}
+    if(empty.length===0) return {score:0}
+
+    let moves=[]
+    for(let i=0;i<empty.length;i++){
+        let move={}
+        move.index=empty[i]
+        newBoard[empty[i]]=player
+
+        let result=minimax(newBoard,player==="O"?"X":"O")
+        move.score=result.score
+
+        newBoard[empty[i]]=""
+        moves.push(move)
+    }
+
+    let bestMove
+    if(player==="O"){
+        let bestScore=-10000
+        for(let i=0;i<moves.length;i++){
+            if(moves[i].score>bestScore){
+                bestScore=moves[i].score
+                bestMove=i
+            }
+        }
+    }else{
+        let bestScore=10000
+        for(let i=0;i<moves.length;i++){
+            if(moves[i].score<bestScore){
+                bestScore=moves[i].score
+                bestMove=i
+            }
+        }
+    }
+    return moves[bestMove]
+}
+
+function checkWinner(){
+    return checkWinnerStatic(board,current)
+}
+
+function checkWinnerStatic(b,p){
+    const win=[
+    [0,1,2],[3,4,5],[6,7,8],
+    [0,3,6],[1,4,7],[2,5,8],
+    [0,4,8],[2,4,6]]
+    return win.some(combo=>combo.every(i=>b[i]===p))
+}
+
+function render(){
+    document.querySelectorAll(".cell").forEach((c,i)=>c.innerText=board[i])
+}
+
+function updateTurn(){
+    document.getElementById("turnInfo").innerText=
+    "Giliran: "+(current==="X"?player1:player2)
+    document.getElementById("status").innerText=""
+}
+
+function resetGame(){
+    board=["","","","","","","","",""]
+    current="X"
+    gameActive=true
+    render()
+    updateTurn()
+}
+</script>
+
+</body>
+</html>
